@@ -150,6 +150,7 @@ h2{margin:0;font-weight:700;font-size:clamp(26px,3vw,38px);line-height:1.08;lett
 
 footer{padding:26px var(--gutter) 40px;border-top:1px solid var(--hair);max-width:1440px;margin:0 auto}
 footer p{margin:0;font-size:13.5px;color:var(--muted);max-width:76ch}
+footer p + p{margin-top:8px}
 
 @media (max-width:1180px){
   .sys{grid-template-columns:minmax(0,1fr);gap:30px}
