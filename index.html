@@ -3,19 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Desk: every home for sale, tested five ways</title>
+<title>Deal Center: every home for sale, tested five ways</title>
 <meta name="description" content="A demo of an AI investment desk that tests every home for sale against five strategies and emails a ranked brief. All data on this page is made up.">
-<link rel="preload" href="fonts/Archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Archivo-latin-wdth-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<p class="sample-strip">Sample data. Every property, address and number on this page is made up.</p>
-
 <header class="top">
-  <a class="mark" href="#top">The Desk</a>
+  <a class="mark" href="#top"><svg class="mark-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 2.5v19h19" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 19 19.5 4.5" fill="none" stroke="#3DDC84" stroke-width="2"/><rect x="7.5" y="6" width="5.5" height="5.5" fill="#3DDC84"/></svg><span>Deal Center</span></a>
   <nav aria-label="Page">
     <a href="#brief">The brief</a>
     <a href="#how">How it works</a>
+    <a href="#system">The system</a>
   </nav>
 </header>
 
@@ -23,7 +22,7 @@
   <section class="hero" aria-labelledby="headline">
     <div class="hero-head">
     <h1 id="headline">4,212 homes. <span id="count-phrase">Six above the line.</span></h1>
-    <p class="lede">An AI desk reads every home for sale in 14 counties and works out the most it would pay for each, five ways. Above the line, a home asks less.</p>
+    <p class="lede">The AI desk reads every home for sale in 14 counties and works out the best investment for 5 strategies.</p>
     </div>
 
     <div class="tests" role="group" aria-label="Test to plot">
@@ -60,7 +59,7 @@
     </div>
     <div class="sheet" aria-label="Sample brief email">
       <div class="sheet-in">
-        <div class="masthead"><span class="caps">The Desk Brief</span><span class="edition">Sample edition</span></div>
+        <div class="masthead"><span class="caps">Deal Center Brief</span><span class="edition">Sample edition</span></div>
         <p class="sheet-head">Six listings clear. Start with the duplex on Alder Street.</p>
         <p class="sheet-dek">4,212 homes for sale across 14 counties, each tested as a rental, a build, a teardown, a land buy and a flip.</p>
         <div class="move">
@@ -90,6 +89,87 @@
       <li><h3>Send</h3><p>Emails the ranked brief. A person looks up each pick before acting on it.</p></li>
     </ol>
     <p class="how-note">An AI agent runs the desk. It pulls the data, runs the tests and writes the brief. The tests themselves are ordinary code, and every number they use sits in a ledger with its date and its source.</p>
+  </section>
+
+  <section class="system" id="system" aria-labelledby="system-h">
+    <h2 id="system-h">The system behind it</h2>
+    <p class="section-lede">Every session is an agent. It reads its rules, picks one tool for each question, and writes what it finds into a repository, where the next session can read it.</p>
+
+    <div class="sys">
+      <div class="sys-col">
+        <h3>Who asks</h3>
+        <div class="node"><b>A person, in chat</b><span>A question, a deal, or "go research this".</span></div>
+        <div class="node"><b>The brief run</b><span>One long prompt, run start to finish.</span></div>
+      </div>
+
+      <div class="sys-col">
+        <h3>Every session starts the same way</h3>
+        <div class="node tall">
+          <ol>
+            <li>Loads its rules and its saved notes.</li>
+            <li>Claims the one-writer lock, and stops if someone else is mid-change.</li>
+            <li>Reads the owner's standing decisions. The newest one wins.</li>
+            <li>Opens research only when the task needs it.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="sys-col wide">
+        <h3>The agent picks a tool by the question</h3>
+        <div class="node tall">
+          <dl class="routes">
+            <div><dt>A number, today</dt><dd>the facts ledger</dd></div>
+            <div><dt>Which document covers it</dt><dd>the catalog</dd></div>
+            <div><dt>A passage, by meaning</dt><dd>local semantic search</dd></div>
+            <div><dt>How things connect</dt><dd>the knowledge graph</dd></div>
+            <div><dt>What was decided, and when</dt><dd>decision memory</dd></div>
+            <div><dt>An exact term</dt><dd>plain text search</dd></div>
+            <div><dt>Something new</dt><dd>web research tools</dd></div>
+            <div><dt>Tax, lending, zoning</dt><dd>primary government sources</dd></div>
+            <div><dt>Homes for sale</dt><dd>the listing pipeline</dd></div>
+          </dl>
+          <p class="node-foot"><b>Hands off</b> lookups to a small model, web reading to a mid-size one, and checking to a fresh agent.</p>
+          <p class="node-foot"><b>Asks first</b> before emailing anyone, contacting an owner or lender, sending a form or paying.</p>
+        </div>
+      </div>
+
+      <div class="sys-col">
+        <h3>It writes</h3>
+        <div class="node"><b>Documents</b><span>Draft, then relied on, then checked.</span></div>
+        <div class="node"><b>Facts ledger</b><span>The exact quote and the saved page. Rows are never edited.</span></div>
+        <div class="node"><b>Work log</b><span>What was done, dead ends included.</span></div>
+        <div class="node dashed"><b>Private notes</b><span>Never committed.</span></div>
+      </div>
+
+      <div class="sys-col">
+        <h3>Two gates</h3>
+        <div class="node gate"><b>Commit</b><span>Secret scan and document lint. Raw files and ledger rows can't be edited. A stale number blocks it.</span></div>
+        <div class="node gate"><b>Push</b><span>The full test suite, every output re-run and compared, and the model checks. About five minutes.</span></div>
+        <div class="node"><b>Lands</b><span>In a private repository and a decision memory. Drafts and private notes are not sent.</span></div>
+      </div>
+    </div>
+
+    <div class="sys-readers">
+      <h3>Who reads it later</h3>
+      <div class="readers">
+        <div class="node"><b>The next session</b><span>Reads what was committed, not the chat, and starts again at the top.</span></div>
+        <div class="node"><b>The owner, on a phone</b><span>Reads the repository.</span></div>
+        <div class="node"><b>Other assistants</b><span>Ask the decision memory what was decided, and when.</span></div>
+      </div>
+    </div>
+    <p class="legend"><span class="key gate"></span>Green outline: a check that blocks. <span class="key dashed"></span>Dashed: never leaves the machine.</p>
+
+    <h3 class="chain-h">How one number gets in, and stays honest</h3>
+    <ol class="chain">
+      <li><b>Source page</b><span>Found by search, never from memory.</span></li>
+      <li><b>Saved</b><span>The page's text is kept.</span></li>
+      <li><b>Added</b><span>With the exact sentence, its period and what it measures.</span></li>
+      <li><b>Quote check</b><span>The sentence must be in the saved page, numbers unchanged.</span></li>
+      <li><b>Ledger row</b><span>Dated, sourced, marked verified or inferred.</span></li>
+      <li><b>Cited by id</b><span>Documents cite the row. Code reads it.</span></li>
+      <li><b>Compared</b><span>Before any ratio, the period, unit and place must match.</span></li>
+    </ol>
+    <p class="chain-note"><b>When a value changes,</b> the commit is blocked until every document still quoting the old value is fixed.</p>
   </section>
 </main>
 

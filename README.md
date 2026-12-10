@@ -1,4 +1,4 @@
-# The Desk: demo
+# Deal Center: demo
 
 A one-page demo of an AI investment desk that tests every home for sale against five strategies and emails a ranked brief of the ones that clear.
 

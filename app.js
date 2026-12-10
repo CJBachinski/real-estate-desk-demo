@@ -1,4 +1,4 @@
-/* The Desk demo. Every home, address, price and threshold below is made up for this page.
+/* Deal Center demo. Every home, address, price and threshold below is made up for this page.
    Nothing here comes from the real desk's data. */
 (() => {
   "use strict";
