@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Desk: every home for sale, tested five ways</title>
+<meta name="description" content="A demo of an AI investment desk that tests every home for sale against five strategies and emails a ranked brief. All data on this page is made up.">
+<link rel="preload" href="fonts/Archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<p class="sample-strip">Sample data. Every property, address and number on this page is made up.</p>
+
+<header class="top">
+  <a class="mark" href="#top">The Desk</a>
+  <nav aria-label="Page">
+    <a href="#brief">The brief</a>
+    <a href="#how">How it works</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero" aria-labelledby="headline">
+    <div class="hero-head">
+    <h1 id="headline">4,212 homes. <span id="count-phrase">Six above the line.</span></h1>
+    <p class="lede">An AI desk reads every home for sale in 14 counties and works out the most it would pay for each, five ways. Above the line, a home asks less.</p>
+    </div>
+
+    <div class="tests" role="group" aria-label="Test to plot">
+      <button type="button" data-s="best" aria-pressed="true">All five</button>
+      <button type="button" data-s="rental" aria-pressed="false">Rental</button>
+      <button type="button" data-s="build" aria-pressed="false">Build</button>
+      <button type="button" data-s="teardown" aria-pressed="false">Teardown</button>
+      <button type="button" data-s="land" aria-pressed="false">Land</button>
+      <button type="button" data-s="flip" aria-pressed="false">Flip</button>
+    </div>
+    <p class="rule" id="rule" aria-live="polite"></p>
+
+    <div class="stage">
+      <figure class="plot">
+        <figcaption>Most the desk would pay</figcaption>
+        <div class="plot-box">
+          <canvas id="plot" role="img" aria-label="Scatter chart of 4,212 sample homes: asking price across, the most the desk would pay up. Six homes sit above the diagonal line, where the asking price is lower than the desk's maximum. They are listed beside the chart."></canvas>
+          <div class="tip" id="tip" hidden></div>
+        </div>
+      </figure>
+
+      <div class="side">
+        <article class="card" id="card" aria-live="polite"></article>
+        <ol class="picks" id="picks" aria-label="The six homes that clear"></ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="brief" id="brief" aria-labelledby="brief-h">
+    <div class="brief-text">
+      <h2 id="brief-h">What lands in the inbox</h2>
+      <p>One ranked email. Each pick shows the strategy it clears, the asking price and the most the desk would pay.</p>
+      <p>If a run fails its own checks, the email says the run was blocked and lists no homes.</p>
+    </div>
+    <div class="sheet" aria-label="Sample brief email">
+      <div class="sheet-in">
+        <div class="masthead"><span class="caps">The Desk Brief</span><span class="edition">Sample edition</span></div>
+        <p class="sheet-head">Six listings clear. Start with the duplex on Alder Street.</p>
+        <p class="sheet-dek">4,212 homes for sale across 14 counties, each tested as a rental, a build, a teardown, a land buy and a flip.</p>
+        <div class="move">
+          <span class="caps">The move</span>
+          <p>Look up 418 Alder St on the MLS and book a showing. It asks $33k less than the most the desk would pay.</p>
+        </div>
+        <p class="caps kicker">6 listings that clear a strategy at the asking price</p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">#</th><th scope="col">Address</th><th scope="col">Strategy</th><th scope="col" class="r">Ask</th><th scope="col" class="r">Max price</th><th scope="col" class="r">Ask/max</th></tr></thead>
+            <tbody id="brief-rows"></tbody>
+          </table>
+        </div>
+        <p class="sheet-note" id="brief-maybe"></p>
+        <p class="sheet-fine">Asking prices and estimates as pulled for this run. Screening estimates, not appraisals. Check each listing on the MLS before acting.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="how" id="how" aria-labelledby="how-h">
+    <h2 id="how-h">How it works</h2>
+    <ol class="steps">
+      <li><h3>Collect</h3><p>Pulls every home for sale in 14 counties from public listing sites, plus sheriff and tax sales.</p></li>
+      <li><h3>Match</h3><p>In the two core counties, ties each listing to its county parcel record, so lot size and zoning come from the county.</p></li>
+      <li><h3>Test</h3><p>Runs all five tests on every home. Each one returns a verdict, the most it would pay and a reason.</p></li>
+      <li><h3>Check</h3><p>Holds the run to four checks: coverage, fresh numbers, parcels matched, every home tested. Fail one and no brief goes out.</p></li>
+      <li><h3>Send</h3><p>Emails the ranked brief. A person looks up each pick before acting on it.</p></li>
+    </ol>
+    <p class="how-note">An AI agent runs the desk. It pulls the data, runs the tests and writes the brief. The tests themselves are ordinary code, and every number they use sits in a ledger with its date and its source.</p>
+  </section>
+</main>
+
+<footer>
+  <p>Sample data. Every property, address and number on this page is made up. The real desk runs on one family's finances and stays private.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
