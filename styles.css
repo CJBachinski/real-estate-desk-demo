@@ -1,6 +1,6 @@
 @font-face{font-family:"Inter Tight";src:url(fonts/InterTight.woff2) format("woff2");font-weight:100 900;font-display:swap}
-@font-face{font-family:"Red Hat Mono";src:url(fonts/RedHatMono-400.woff2) format("woff2");font-weight:100 500;font-display:swap}
-@font-face{font-family:"Red Hat Mono";src:url(fonts/RedHatMono-700.woff2) format("woff2");font-weight:600 900;font-display:swap}
+@font-face{font-family:"Red Hat Mono";src:url(fonts/RedHatMono-400.woff2) format("woff2");font-weight:100 500;font-display:block}
+@font-face{font-family:"Red Hat Mono";src:url(fonts/RedHatMono-700.woff2) format("woff2");font-weight:600 900;font-display:block}
 
 :root{
   --ground:#07090C; --low:#10151B; --high:#3A4654; --line:#56677A; --dust:#75869A; --ink:#7F8184; --edge:#1C242D;
@@ -44,6 +44,7 @@ h1,h2,h3{font-weight:500}
 h1,#home h2{font-size:clamp(26px,2.25vw,33px);line-height:1.14;letter-spacing:-.045em;text-wrap:balance}
 .how{--body:#B7C3CF}
 .panel.playing{overflow:visible}
+@media (prefers-reduced-motion:reduce){body:not(.ready) #headline{visibility:hidden}}      /* no opening is played, so the page waits for the list */
 #headline.title{transform-origin:0 50%;will-change:transform,opacity;font-size:clamp(min(58px,13.4vw),8.6vw,148px);line-height:.95;letter-spacing:-.055em;white-space:nowrap}
 #tally{margin-top:26px;white-space:nowrap;line-height:1}
 #wheel{display:inline-flex;font-size:clamp(76px,8vw,124px);font-weight:300;letter-spacing:0;height:1.3em;margin-block:-.15em .02em;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)}
