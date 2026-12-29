@@ -80,10 +80,22 @@ for layer in roads:
 
 cx, cy = 220, 164                                                       # the heights the page draws, in tenths of a metre
 low = nd.map_coordinates(nd.gaussian_filter(z, 0.5), np.meshgrid(np.linspace(0, ny - 1, cy), np.linspace(0, nx - 1, cx), indexing="ij"), order=1)
-packed = base64.b64encode((np.clip(low, 0, 6000) * 10).round().astype("<u2").tobytes()).decode()
+def pack(z, cx):
+    """Each height as its distance from what the neighbours west and north lead you to expect: high bytes, then low bytes. app.js undoes it."""
+    h = [int(v) for v in (np.clip(z, 0, 6000) * 10).round().astype("<u2").ravel()]
+    lo, hi = bytearray(), bytearray()
+    for i, v in enumerate(h):
+        guess = (h[i - 1] + h[i - cx] - h[i - cx - 1] if i >= cx else h[i - 1]) if i % cx else (h[i - cx] if i else 0)
+        d = (v - guess) & 65535
+        d = d - 65536 if d > 32767 else d
+        d = ((d << 1) ^ (d >> 15)) & 65535
+        lo.append(d & 255)
+        hi.append(d >> 8)
+    return base64.b64encode(bytes(hi + lo)).decode()
+packed = pack(low, low.shape[1])
 land = {"w": round(TW, 2), "h": round(TH, 2), "lon0": round(lon0, 5), "lat0": round(lat0, 5), "kx": round(KX, 4), "ky": KY,
         "counties": [{"name": n, "ring": r2(slim(ring, 0.06))} for n, ring in rings], "coast": r2(coast), "roads": lines,
-        "cx": cx, "cy": cy, "high": packed}
+        "cx": cx, "cy": cy, "packed": packed}
 # Pennsylvania and New Jersey, for the opening and for what lies around the 14
 outer = lambda g: [r[0] for r in ([g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"])]
 w0, s0, e0, n0 = wide["bbox"]; ours = {f["properties"]["GEOID"] for f in counties["features"]}
@@ -95,7 +107,7 @@ zw = nd.map_coordinates(zw, np.meshgrid(np.linspace(0, wide["ny"] - 1, fy), np.l
 land["around"] = {"x": round((ax + bx) / 2, 2), "y": round((ay + by) / 2, 2), "w": round(bx - ax, 2), "h": round(by - ay, 2), "cx": fx, "cy": fy,
     "states": [{"name": f["properties"]["NAME"], "rings": [r2([mile(p) for p in r]) for r in outer(f["geometry"]) if len(r) > 8]} for f in sorted(states["features"], key=lambda f: f["properties"]["NAME"] != "Pennsylvania")],
     "counties": [r2(slim([mile(p) for p in r], 0.35)) for f in others["features"] if f["properties"]["GEOID"] not in ours for r in outer(f["geometry"])],
-    "high": base64.b64encode((np.clip(zw, 0, 6000) * 10).round().astype("<u2").tobytes()).decode()}
+    "packed": pack(zw, zw.shape[1])}
 out = pathlib.Path(__file__).resolve().parent.parent / "land.js"
 out.write_text("/* The real ground: county lines and highways from the Census, heights from the USGS. Made by tools/build_land.py. */\nwindow.LAND = " + json.dumps(land, separators=(",", ":")) + ";\n")
 print(f"{out.stat().st_size / 1024:.0f} KB, {TW:.0f} by {TH:.0f} miles, {len(lines)} roads ({sum(len(c) // 2 for c in lines)}), coast {len(coast)}, rings {sum(len(c['ring']) // 2 for c in land['counties'])}, highest {z.max():.0f} m")

@@ -10,7 +10,7 @@ window.WORDS = {
   "title.lock": "Locking on",
   "title.scan": "Finding every home for sale",
   "title.test": "Working out what we'd pay for each one",
-  "title.final": "Six of 4,212 homes ask less than we'd pay",
+  "title.final": "Found 6 investment opportunities",
   "title.search": "Find a home",
   "unit.lock": "of 14 counties",
   "unit.scan": "homes found",

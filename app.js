@@ -95,7 +95,16 @@
   const geo = mulberry32(714);
   const hash = (a, b = 0) => { let h = Math.imul(Math.round(a * 1e3) ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(Math.round(b * 1e3) + 0x7F4A7C15, 0xC2B2AE35); h = Math.imul(h ^ (h >>> 15), 0x2C1B3C6D); return ((h ^ (h >>> 12)) >>> 0) / 4294967296; };
   const within = (ring, x, y) => { let hit = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit; } return hit; };
-  const metres = (() => { const b = atob(LAND.high), out = new Float32Array(b.length / 2); for (let i = 0; i < out.length; i++) out[i] = (b.charCodeAt(2 * i) + b.charCodeAt(2 * i + 1) * 256) / 10; return out; })();
+  /** Heights in metres. Each is kept as how far it is from what its neighbours west and north lead you to expect, which packs far smaller and loses nothing. */
+  function heights(packed, cx) {
+    const b = atob(packed), n = b.length / 2, h = new Uint16Array(n), out = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = i % cx, d = b.charCodeAt(n + i) + b.charCodeAt(i) * 256, off = (d >> 1) ^ -(d & 1), guess = x ? (i >= cx ? h[i - 1] + h[i - cx] - h[i - cx - 1] : h[i - 1]) : i ? h[i - cx] : 0;
+      h[i] = guess + off; out[i] = h[i] / 10;
+    }
+    return out;
+  }
+  const metres = (() => { return heights(LAND.packed, LAND.cx); })();
   const STEP = 200;               // metres to one step of the drawn height
   const high = (x, y) => {
     const { cx, cy } = LAND, u = Math.max(0, Math.min(cx - 1.001, (x / TW + 0.5) * (cx - 1))), w = Math.max(0, Math.min(cy - 1.001, (y / TH + 0.5) * (cy - 1)));
@@ -171,7 +180,7 @@
     const out = [[]], pts = pairs(r); pts.forEach((p, i) => { const q = pts[i + 1], n = q ? Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.5)) : 1; for (let k = 0; k < n; k++) { const at = q ? [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n] : p; if (underName(...at)) { if (out[out.length - 1].length) out.push([]); } else out[out.length - 1].push(lift(at)); } });
     return out.filter((l) => l.length > 1);
   }), coast = pairs(LAND.coast).map(lift);
-  const AROUND = LAND.around, beyond = (() => { const b = atob(AROUND.high), out = new Float32Array(b.length / 2); for (let i = 0; i < out.length; i++) out[i] = (b.charCodeAt(2 * i) + b.charCodeAt(2 * i + 1) * 256) / 10; return out; })();
+  const AROUND = LAND.around, beyond = (() => { return heights(AROUND.packed, AROUND.cx); })();
   const { x: AX, y: AY, w: AW, h: AH } = AROUND;                       // the middle and the size of the two states, in miles
   const highOut = (x, y) => {
     const { cx, cy } = AROUND, u = Math.max(0, Math.min(cx - 1.001, ((x - AX) / AW + 0.5) * (cx - 1))), w = Math.max(0, Math.min(cy - 1.001, ((y - AY) / AH + 0.5) * (cy - 1)));
@@ -235,7 +244,7 @@
 
   // ---- the opening: the state, the way down, the lock, the scan, the five tests, and back -----------------------------------
   // One test: its homes go up (CLIMB), then the line crosses (CROSS). The next test starts only once that line has reached the far edge.
-  const CLIMB = 0.6, LAG = 0.5, CROSS = 1, FAR = TW * 1.02 + 12, EACH = Math.round(1000 * (CLIMB + CROSS * TW * 1.02 / FAR)) + 30, TEST = 10800, TESTED = TEST + 4 * EACH + 1000 * (CLIMB + CROSS) + 180;
+  const CLIMB = 0.4, LAG = 0.33, CROSS = 0.66, FAR = TW * 1.02 + 12, EACH = Math.round(1000 * (CLIMB + CROSS * TW * 1.02 / FAR)) + 30, TEST = 10800, TESTED = TEST + 4 * EACH + 1000 * (CLIMB + CROSS) + 180;
   const RUN = { state: [0, 2700], dive: [1200, 4900], lock: [3000, 5900], scan: [5900, 9700], open: [9700, 11100], test: [TEST, TESTED], close: [TESTED, TESTED + 1600] }, END = TESTED + 2000;
   const part = (n) => clamp((clock - RUN[n][0]) / (RUN[n][1] - RUN[n][0]));
   const done = () => clock >= END;
@@ -353,20 +362,24 @@
   /** The county names, cut into the ground. Each letter is kept as a field of distances to its own edge, so the edge, the slope
       cut inside it and the shadow that slope throws are worked out afresh for every pixel, and stay sharp however close you come. */
   function lettering() {
-    const EM = 150, PAD = 34, FAR = 30, FACE = '"Inter Tight", "Helvetica Neue", Arial, sans-serif', SPACE = 0.17, INF = 1e20;
+    const EM = 150, PAD = 34, FAR = 30, FACE = '"Inter Tight", "Helvetica Neue", Arial, sans-serif', SPACE = 0.17;
     const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-    const spread = (f, from, step, n, d, v, z) => {                    // distances along one row or column (Felzenszwalb and Huttenlocher)
-      v[0] = 0; z[0] = -INF; z[1] = INF; for (let q = 0; q < n; q++) d[q] = f[from + q * step];
-      for (let q = 1, k = 0; q < n; q++) { let s; do { const r = v[k]; s = (d[q] - d[r] + q * q - r * r) / (q - r) / 2; } while (s <= z[k] && --k > -1); k++; v[k] = q; z[k] = s; z[k + 1] = INF; }
-      for (let q = 0, k = 0; q < n; q++) { while (z[k + 1] < q) k++; const r = v[k]; f[from + q * step] = d[r] + (q - r) ** 2; }
-    };
-    const field = (words) => {
-      const W0 = 4096, face = `650 ${EM}px ${FACE}`; pen.canvas.width = W0; pen.canvas.height = EM + PAD * 2; pen.font = face; pen.textBaseline = "alphabetic"; pen.fillStyle = "#fff";
-      let x = PAD; const y = PAD + EM * 0.86; for (let i = 0; i < words.length; i++) { pen.fillText(words[i], x, y); const pair = words.slice(i, i + 2); x += pen.measureText(pair).width - (pair[1] ? pen.measureText(pair[1]).width : 0) + EM * SPACE; }      // each pair keeps its own fit
-      const w = Math.ceil(x - EM * SPACE + PAD), h = pen.canvas.height, px = pen.getImageData(0, 0, w, h).data, out = new Float32Array(w * h), inn = new Float32Array(w * h), n = Math.max(w, h), d = new Float64Array(n), v = new Uint16Array(n), z = new Float64Array(n + 1);
-      for (let i = 0; i < w * h; i++) { const a = px[i * 4 + 3] / 255; if (a === 1) { out[i] = 0; inn[i] = INF; } else if (a === 0) { out[i] = INF; inn[i] = 0; } else { const e = 0.5 - a; out[i] = e > 0 ? e * e : 0; inn[i] = e < 0 ? e * e : 0; } }
-      for (const f of [out, inn]) { for (let i = 0; i < w; i++) spread(f, i, w, h, d, v, z); for (let j = 0; j < h; j++) spread(f, j * w, 1, w, d, v, z); }
-      const f = new Float32Array(w * h); for (let i = 0; i < f.length; i++) f[i] = clamp((Math.sqrt(inn[i]) - Math.sqrt(out[i])) / FAR, -1, 1); return { w, h, f, base: y };
+    /** How far every pixel is from the edge of the letters. It stands alone, so that a worker can run it. */
+    function distances(alpha, w, h, far) {
+      const INF = 1e20, out = new Float32Array(w * h), inn = new Float32Array(w * h), n = Math.max(w, h), d = new Float64Array(n), v = new Uint16Array(n), z = new Float64Array(n + 1);
+      const spread = (f, from, step, n) => {                           // along one row or column (Felzenszwalb and Huttenlocher)
+        v[0] = 0; z[0] = -INF; z[1] = INF; for (let q = 0; q < n; q++) d[q] = f[from + q * step];
+        for (let q = 1, k = 0; q < n; q++) { let s; do { const r = v[k]; s = (d[q] - d[r] + q * q - r * r) / (q - r) / 2; } while (s <= z[k] && --k > -1); k++; v[k] = q; z[k] = s; z[k + 1] = INF; }
+        for (let q = 0, k = 0; q < n; q++) { while (z[k + 1] < q) k++; const r = v[k]; f[from + q * step] = d[r] + (q - r) ** 2; }
+      };
+      for (let i = 0; i < w * h; i++) { const a = alpha[i] / 255; if (a === 1) { out[i] = 0; inn[i] = INF; } else if (a === 0) { out[i] = INF; inn[i] = 0; } else { const e = 0.5 - a; out[i] = e > 0 ? e * e : 0; inn[i] = e < 0 ? e * e : 0; } }
+      for (const f of [out, inn]) { for (let i = 0; i < w; i++) spread(f, i, w, h); for (let j = 0; j < h; j++) spread(f, j * w, 1, w); }
+      const f = new Float32Array(w * h); for (let i = 0; i < f.length; i++) f[i] = Math.max(-1, Math.min(1, (Math.sqrt(inn[i]) - Math.sqrt(out[i])) / far)); return f;
+    }
+    const written = (words) => {                                       // a name, as a picture
+      pen.font = `650 ${EM}px ${FACE}`; let x = PAD; const y = PAD + EM * 0.86, at = []; for (let i = 0; i < words.length; i++) { at.push(x); const pair = words.slice(i, i + 2); x += pen.measureText(pair).width - (pair[1] ? pen.measureText(pair[1]).width : 0) + EM * SPACE; }      // each pair keeps its own fit
+      const w = Math.ceil(x - EM * SPACE + PAD), h = EM + PAD * 2; pen.canvas.width = w; pen.canvas.height = h; pen.font = `650 ${EM}px ${FACE}`; pen.textBaseline = "alphabetic"; pen.fillStyle = "#fff"; at.forEach((q, i) => pen.fillText(words[i], q, y));
+      const px = pen.getImageData(0, 0, w, h).data, alpha = new Uint8Array(w * h); for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3]; return { w, h, base: y, alpha };
     };
     const make = (kind, src) => { const o = gl.createShader(kind); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }, q = gl.createProgram();
     gl.attachShader(q, make(gl.VERTEX_SHADER, `#version 300 es
@@ -390,30 +403,35 @@
         c *= mix(1.0, mix(0.42, 1.0, 1.0 - smoothstep(area.z - 0.35, area.z + 0.35, distance(w, area.xy))), area.w); o = vec4(c, a * show);
       }`));
     gl.linkProgram(q); const u = Object.fromEntries(["c", "r", "e", "size", "flatness", "lift", "cut", "one", "ink", "back", "show", "area"].map((n) => [n, gl.getUniformLocation(q, n)]));
-    let sheets = [];
-    const engrave = () => {
-      for (const o of sheets) { gl.deleteTexture(o.t); gl.deleteVertexArray(o.v); } gl.activeTexture(gl.TEXTURE2);
-      sheets = counties.map(({ name, sign: o }) => {
-        const m = field(name.toUpperCase()), t = gl.createTexture(), k = o.size / EM, w = m.w * k, h = m.h * k, x0 = o.x - w / 2, y0 = o.y + o.size * 0.36 - m.base * k, NX = 60, NY = 8, data = [], idx = [];
-        gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, m.w, m.h, 0, gl.RED, gl.FLOAT, m.f);
-        for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
-        // The bed of a name is the hill smoothed out: it leans and rolls with the land, but no ridge is steep enough to break a letter.
-        for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) { const x = x0 + w * i / NX, y = y0 + h * j / NY, plane = o.level + o.tilt * 0.55 * (x - o.x) / o.half; let s = 0, n = 0; for (let a = -3; a <= 3; a++) for (let b = -1; b <= 1; b++) { s += high(x + a * 1.1, y + b * 1.1); n++; } const e = 0.4; data.push(x, y, plane + (s / n - plane) * 0.24, clamp(((high(x + e, y) - high(x - e, y)) * 0.62 + (high(x, y + e) - high(x, y - e)) * 0.78) / e / 2 * RISE * 1.6, -1, 1), i / NX, j / NY); }
-        for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const k0 = j * (NX + 1) + i; idx.push(k0, k0 + 1, k0 + NX + 1, k0 + 1, k0 + NX + 2, k0 + NX + 1); }
-        const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
-        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 16);
-        return { t, v, n: idx.length, w: m.w, h: m.h };
-      });
-      gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0);
+    const sheets = []; let born = 0;
+    const engrave = ({ sign: o }, m, f) => {
+      const t = gl.createTexture(), k = o.size / EM, w = m.w * k, h = m.h * k, x0 = o.x - w / 2, y0 = o.y + o.size * 0.36 - m.base * k, NX = 60, NY = 8, data = [], idx = [];
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, m.w, m.h, 0, gl.RED, gl.FLOAT, f);
+      for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
+      // The bed of a name is the hill smoothed out: it leans and rolls with the land, but no ridge is steep enough to break a letter.
+      for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) { const x = x0 + w * i / NX, y = y0 + h * j / NY, plane = o.level + o.tilt * 0.55 * (x - o.x) / o.half; let s = 0, n = 0; for (let a = -3; a <= 3; a++) for (let b = -1; b <= 1; b++) { s += high(x + a * 1.1, y + b * 1.1); n++; } const e = 0.4; data.push(x, y, plane + (s / n - plane) * 0.24, clamp(((high(x + e, y) - high(x - e, y)) * 0.62 + (high(x, y + e) - high(x, y - e)) * 0.78) / e / 2 * RISE * 1.6, -1, 1), i / NX, j / NY); }
+      for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const k0 = j * (NX + 1) + i; idx.push(k0, k0 + 1, k0 + NX + 1, k0 + 1, k0 + NX + 2, k0 + NX + 1); }
+      const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 16);
+      gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0); sheets.push({ t, v, n: idx.length, w: m.w, h: m.h });
     };
-    engrave(); if (document.fonts) document.fonts.load(`600 40px ${FACE}`).then(() => { engrave(); wake(); }, () => {});
-    return (show) => {
+    const free = () => new Promise((go) => (calm ? go() : window.requestIdleCallback ? requestIdleCallback(go, { timeout: 160 }) : setTimeout(go, 24)));
+    (async () => {                                                     // a name at a time, in the gaps between frames; the sums run in a worker
+      let side = null; try { side = new Worker(URL.createObjectURL(new Blob([`onmessage = (e) => { const f = (${distances})(...e.data); postMessage(f, [f.buffer]); };`], { type: "text/javascript" }))); } catch { /* the sums run here instead */ }
+      const sum = (m) => (side ? new Promise((go, no) => { side.onmessage = (e) => go(e.data); side.onerror = no; side.postMessage([m.alpha, m.w, m.h, FAR]); }).catch(() => { side = null; return distances(m.alpha, m.w, m.h, FAR); }) : distances(m.alpha, m.w, m.h, FAR));
+      if (document.fonts) await document.fonts.load(`600 40px ${FACE}`).catch(() => {});
+      for (const c of counties) { await free(); const m = written(c.name.toUpperCase()), f = await sum(m); await free(); engrave(c, m, f); }
+      if (side) side.terminate(); born = performance.now(); wake();
+    })();
+    let warm = false; const names = (show) => {
+      if (!born) return; const come = calm ? 1 : clamp((performance.now() - born) / 400); if (come < 1) { wake(); show *= come; } warm = true;
       const c = (n) => rgb(C[n]).map((x) => x / 255);
       gl.useProgram(q); gl.disable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE2); gl.uniform1i(u.cut, 2); gl.uniform2f(u.c, cam.x, cam.y); gl.uniform4f(u.r, eye.cb, eye.sb, eye.cp, eye.sp); gl.uniform4f(u.e, eye.k, eye.far, eye.ox, eye.oy); gl.uniform2f(u.size, W, H); gl.uniform1f(u.flatness, flat); gl.uniform1f(u.lift, up);
       gl.uniform3f(u.ink, ...c("ink")); gl.uniform3f(u.back, ...c("low")); gl.uniform1f(u.show, show); gl.uniform4f(u.area, ring.x, ring.y, ring.miles, ring.on);
       for (const o of sheets) { gl.bindTexture(gl.TEXTURE_2D, o.t); gl.uniform2f(u.one, 2.6 / o.w, 2.6 / o.h); gl.bindVertexArray(o.v); gl.drawElements(gl.TRIANGLES, o.n, gl.UNSIGNED_SHORT, 0); }
       gl.enable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE0);
     };
+    names.cold = () => born && !warm; return names;                    // drawn once unseen, so the card has it ready before it is needed
   }
   const ground = gl && (() => { try {
     const make = (kind, src) => { const s = gl.createShader(kind); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
@@ -477,7 +495,7 @@
       const lay = (m, tex, box, show, lift, wake, shade, crisp) => { if (show < 0.01) return; gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform4f(u.sheet, ...box); gl.uniform1f(u.show, show); gl.uniform1f(u.lift, lift); gl.uniform1f(u.wake, wake); gl.uniform1f(u.beam, scan === null ? 0 : scan); gl.uniform1f(u.under, shade); gl.uniform1f(u.crisp, crisp); gl.bindVertexArray(m.v); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); };
       lay(wide, wideMask, [AX, AY, AW, AH], far, 0, 0, clamp(up / LIFT), 0.35); gl.clear(gl.DEPTH_BUFFER_BIT);
       lay(close, closeMask, [0, 0, TW, TH], near, up, scan === null ? 0 : 1, 0, 1);
-      if (etch * near > 0.01) { names(etch * near); gl.useProgram(p); }
+      if (etch * near > 0.01 || names.cold()) { names(etch * near); gl.useProgram(p); }
     };
   } catch (e) { console.warn("The lit ground could not be drawn, so the flat one is used.", e); return null; } })();
 
@@ -569,13 +587,13 @@
     const open = apart(); if (open < 0.01) return;
     const fold = 1 - ease(part("close")), k = eye.k, d = small() ? 1.4 : 2;
     STRATEGIES.forEach((s, i) => {
-      const t = testAt(i), z = up + sheetAt(i), live = clamp(t / 0.4) * (1 - clamp((t - CLIMB - CROSS) / 0.35)), x = testX(i), rim = outline.map((p) => at(p[0], p[1], z * k)), seen = clamp(open * 2.2 - i * 0.24);
+      const t = testAt(i), z = up + sheetAt(i), live = clamp(t / 0.27) * (1 - clamp((t - CLIMB - CROSS) / 0.25)), x = testX(i), rim = outline.map((p) => at(p[0], p[1], z * k)), seen = clamp(open * 2.2 - i * 0.24);
       line(rim, true); ctx.globalAlpha = seen * fold; ctx.fillStyle = tint("ground", 0.34); ctx.fill(); ctx.fillStyle = tint("mark", 0.018 + 0.05 * live); ctx.fill();
       ctx.strokeStyle = live > 0.02 ? C.mark : C.line; ctx.globalAlpha = seen * fold * (0.5 + 0.5 * live); ctx.lineWidth = 1 + 0.7 * live; ctx.stroke(); ctx.lineWidth = 1;
       if (t > 0) {
         const going = [], stay = [], falling = [], trails = [];
         for (const { h, pass } of sheets[i]) {
-          const u = ease(clamp((t - h.lag * LAG) / 0.42)); if (u <= 0) continue;
+          const u = ease(clamp((t - h.lag * LAG) / 0.28)); if (u <= 0) continue;
           const b = clamp((x - h.wx) / 11), gone = b > 0 && !pass; if (b >= 1 && !pass) continue;
           const q = at(h.wx, h.wy, ((h.wz * flat * (1 - u) + up) + sheetAt(i) * u - (gone ? 7 * b * b : 0)) * k);
           if (u < 1) { if (h.lag < 0.09) trails.push([q, at(h.wx, h.wy, (h.wz * flat * (1 - u) + up + sheetAt(i) * Math.max(0, u - 0.22)) * k)]); going.push(q); } else if (pass && b > 0) stay.push([q, b]); else if (gone) falling.push([q, b]); else going.push(q);
@@ -590,7 +608,7 @@
         for (const [q, b] of stay) { const r = 3 + 13 * settle(b); ctx.globalAlpha = 1 - b * 0.75; ctx.strokeStyle = C.mark; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(q[0], q[1], r, r * 0.5, 0, 0, 6.2832); ctx.stroke(); ctx.lineWidth = 1; ctx.globalAlpha = 1; ctx.fillStyle = C.mark; ctx.beginPath(); ctx.arc(q[0], q[1], small() ? 2.4 : 3.4, 0, 6.2832); ctx.fill(); }
       }
       let r = rim[0]; for (const p of rim) if (p[0] > r[0]) r = p;      // what it is, and what it found
-      const told = clamp((t - CLIMB - CROSS + 0.12) / 0.3), n = Math.round(sheets[i].length * clamp((x + TW * 0.5) / TW)), px = small() ? 12 : 17, tx = r[0] + (small() ? 7 : 16);
+      const told = clamp((t - CLIMB - CROSS + 0.08) / 0.2), n = Math.round(sheets[i].length * clamp((x + TW * 0.5) / TW)), px = small() ? 12 : 17, tx = r[0] + (small() ? 7 : 16);
       ctx.globalAlpha = seen * fold * (t > 0 ? 1 : 0.4); type(px, 600); label(LABEL[s], tx, r[1] - 2, C.text, "left");
       if (t > 0) { type(small() ? 10.5 : 14); ctx.globalAlpha = seen * fold; label(told > 0 ? T(found[i] ? (found[i] === 1 ? "sheet.one" : "sheet.many") : "sheet.none", { n: found[i] }) : t < CLIMB ? T("sheet.homes", { n: num(sheets[i].length) }) : num(n), tx, r[1] + px, told > 0 && found[i] ? C.mark : C.body, "left"); }
       ctx.globalAlpha = 1;
@@ -861,7 +879,7 @@
         if (next && n) { beat = now; const h = byWest[n - 1]; line2 = ["read.scan", { type: typeOf(h), county: countyOf(h), price: money(h.ask) }]; } tell(line2, now);
       } else {
         const part = sheetsWest.map((l, i) => l.length * clamp((testX(i) + TW * 0.5) / TW)), i = sheets.reduce((k, _, j) => (testAt(j) > CLIMB ? j : k), 0), x = testX(i); roll(part.reduce((a, b) => a + b, 0), 5); put(unit, "unit.test");
-        const win = homes.find((h) => h.named && h.named.bestS === STRATEGIES[i] && x > h.wx && x - h.wx < 34);      // one that clears holds the screen for a moment
+        const win = homes.reduce((w, h) => (h.named && h.named.bestS === STRATEGIES[i] && x > h.wx && (!w || h.wx > w.wx) ? h : w), null);      // one that clears holds the screen until the next
         if (win) { line2 = ["read.win", { address: win.named.addr, as: AS(STRATEGIES[i]) }]; beat = now; } else if (next) { const k = before(sheetsWest[i], x, (o) => o.h.wx); if (k) { beat = now; const h = sheetsWest[i][k - 1].h; line2 = ["read.test", { type: typeOf(h), county: countyOf(h), price: money(h.ask), worth: money(h.m[STRATEGIES[i]]), as: AS(STRATEGIES[i]) }]; } else line2 = ["read.start"]; }
         feed.classList.toggle("win", !!win); tell(line2, now);
       }
