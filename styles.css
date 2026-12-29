@@ -128,7 +128,8 @@ table .r{text-align:right;padding-left:12px}
 .beat+.beat{margin-top:10px}
 .plane{margin-top:clamp(28px,4vh,52px);overflow-x:auto;scrollbar-width:none}
 .into{position:relative;max-width:1640px;height:clamp(150px,24vh,240px);margin:0 auto;padding:0 40px}
-.into i{position:absolute;left:calc(40px + var(--x,0px));top:calc(-1*var(--up,0px));bottom:0;width:1.5px;background:var(--text);transform-origin:50% 0}
+.into i{position:absolute;left:calc(40px + var(--x,0px));top:calc(-1*var(--up,0px));bottom:0;width:1.5px}
+.into i::before{content:"";position:absolute;inset:0 0 6px;background:var(--text);transform-origin:50% 0}
 .into i::after{content:"";position:absolute;left:50%;bottom:-1px;transform:translateX(-50%);border:8px solid transparent;border-top:13px solid var(--text);border-bottom:0}
 .into span{position:absolute;left:calc(62px + var(--x,0px));top:46%;font-size:clamp(18px,1.6vw,24px);white-space:nowrap;font-weight:700;letter-spacing:-.03em}
 .dg{display:block;width:100%;min-width:1120px;height:auto;overflow:visible}
@@ -170,6 +171,11 @@ table .r{text-align:right;padding-left:12px}
 .how footer{padding:180px 40px 40px;font-size:12px;line-height:1.6;color:var(--text)}
 
 .into.left span{left:auto;right:calc(100% - 18px - var(--x,0px))}
+.flow .into i::before{transform:scaleY(var(--f,0));will-change:transform}
+.flow .into i::after{transform:translate(-50%,calc((var(--f,0) - 1)*var(--len,0px)));opacity:clamp(0,var(--f,0)*30,1);will-change:transform}
+.flow .into span{opacity:var(--said,0);transform:translateX(calc((1 - var(--said,0))*-14px))}
+.flow .into.left span{transform:translateX(calc((1 - var(--said,0))*14px))}
+.flow .part+.into+.part>.words{opacity:var(--t,0);transform:translateY(calc((1 - var(--t,0))*30px))}
 .live .say{position:relative}
 .live .beat{position:absolute;inset:0 0 auto;margin:0;opacity:0;transform:translateY(12px);filter:blur(5px)}
 .live.set .beat{transition:opacity .18s,filter .18s}

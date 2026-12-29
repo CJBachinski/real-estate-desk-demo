@@ -1,5 +1,5 @@
-/* How it works: five diagrams down one page, each the inside of a box in the one before. Everything is there
-   from the start and nothing plays by itself. Point at a box, or tab to it, to see what feeds it and what it feeds. Without
+/* How it works: five diagrams down one page, each the inside of a box in the one before. The diagrams are
+   there from the start and never play. Only the arrows between them move, and only as you scroll. Point at a box, or tab to it, to see what feeds it and what it feeds. Without
    scripts the same drawings and words are there. */
 (() => {
   "use strict";
@@ -69,6 +69,27 @@
   // ---- the words change with the box you point at, in the space the longest of them needs -------------------------------
   root.classList.add("live"); for (const s of parts) tell(s, 0);
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("set")));      // the first words are simply there; only a change of words moves
-  function room() { for (const s of parts) { const say = s.el.querySelector(".say"); say.style.height = `${Math.max(...s.beats.map((b) => b.p.offsetHeight))}px`; } lines(); }
+  // ---- the arrows are drawn by scrolling ---------------------------------------------------------------------------------
+  // The point of the arrow keeps to one height on the screen, so it leads the way down. As it lands, the next title comes up.
+  root.classList.add("flow"); const TIP = 0.64, arrows = parts.filter((s) => s.into).map((s) => ({ el: s.into, line: s.into.querySelector("i"), words: s.into.querySelector("span"), next: parts[s.i + 1].el.querySelector(".words"), f: -1, want: 0 }));
+  let raf = 0, last = 0;
+  function measure() {
+    const end = scrollY + innerHeight >= root.scrollHeight - 2;
+    for (const a of arrows) { const r = a.line.getBoundingClientRect(); a.len = r.height; a.want = end ? 1 : clamp((innerHeight * TIP - r.top) / r.height); }
+  }
+  function paint(a) {
+    const at = a.words.offsetTop - a.line.offsetTop, said = clamp((a.f * a.len - at + 6) / 70), t = clamp((a.f - 0.74) / 0.26), soft = (x) => x * x * (3 - 2 * x);
+    a.el.style.setProperty("--f", a.f.toFixed(4)); a.el.style.setProperty("--len", `${a.len}px`); a.el.style.setProperty("--said", soft(said).toFixed(3)); a.next.style.setProperty("--t", soft(t).toFixed(3));
+  }
+  function flow(now) {
+    raf = 0; const k = 1 - Math.exp(-Math.min(48, Math.max(0, now - last)) / 80); last = now; let more = false; measure();
+    for (const a of arrows) { if (a.f === a.want) continue; const to = a.f < 0 ? a.want : a.f + (a.want - a.f) * k; a.f = Math.abs(a.want - to) < 0.0008 ? a.want : to; if (a.f !== a.want) more = true; paint(a); }
+    if (more) raf = requestAnimationFrame(flow);
+  }
+  const stir = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(flow); } };
+  const settle = () => { measure(); for (const a of arrows) { a.f = a.want; paint(a); } };
+  addEventListener("scroll", stir, { passive: true });
+
+  function room() { for (const s of parts) { const say = s.el.querySelector(".say"); say.style.height = `${Math.max(...s.beats.map((b) => b.p.offsetHeight))}px`; } lines(); settle(); }
   room(); addEventListener("resize", room); if (document.fonts) document.fonts.ready.then(room);
 })();
